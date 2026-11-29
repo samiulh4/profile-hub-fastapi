@@ -1,23 +1,75 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import status
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from fastapi.exceptions import RequestValidationError
+
+from sqlalchemy.exc import (
+    IntegrityError,
+    OperationalError,
+    DataError,
+    ProgrammingError,
+    SQLAlchemyError,
+)
+
+from app.core.logger import logger
 
 
-def error_response(e: Exception) -> JSONResponse:
-    if isinstance(e, ValueError):
-            code, message = status.HTTP_409_CONFLICT, str(e)
+def error_response(e: Exception, data: dict | None = None) -> JSONResponse:
+
+    if isinstance(e, RequestValidationError):
+        code = status.HTTP_422_UNPROCESSABLE_ENTITY
+        message = "Request validation failed."
+        logger.warning("Request validation error: %s", e)
+
+    elif isinstance(e, ValueError):
+        code = status.HTTP_400_BAD_REQUEST
+        message = str(e)
+        logger.warning("Value error: %s", e)
+
+    elif isinstance(e, TypeError):
+        code = status.HTTP_400_BAD_REQUEST
+        message = "Invalid data type."
+        logger.warning("Type error: %s", e)
+
+    elif isinstance(e, KeyError):
+        code = status.HTTP_400_BAD_REQUEST
+        message = "Required data is missing."
+        logger.warning("Missing key: %s", e)
+
     elif isinstance(e, IntegrityError):
-          code, message = status.HTTP_409_CONFLICT, "User already exists or required data is missing."
+        code = status.HTTP_409_CONFLICT
+        message = "A data integrity conflict occurred."
+        logger.error("Database integrity error", exc_info=e)
+
+    elif isinstance(e, OperationalError):
+        code = status.HTTP_503_SERVICE_UNAVAILABLE
+        message = "Database service is temporarily unavailable."
+        logger.error("Database operational error", exc_info=e)
+
+    elif isinstance(e, DataError):
+        code = status.HTTP_400_BAD_REQUEST
+        message = "Invalid data provided."
+        logger.error("Database data error", exc_info=e)
+
+    elif isinstance(e, ProgrammingError):
+        code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        message = "A database operation could not be completed."
+        logger.error("Database programming error", exc_info=e)
+
     elif isinstance(e, SQLAlchemyError):
-          code, message = status.HTTP_500_INTERNAL_SERVER_ERROR, "A database error occurred. Please try again later."     
+        code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        message = "A database error occurred. Please try again later."
+        logger.error("Database error", exc_info=e)
+
     else:
-          code, message = status.HTTP_500_INTERNAL_SERVER_ERROR, "An unexpected error occurred. Please try again later."
-    
+        code = status.HTTP_500_INTERNAL_SERVER_ERROR
+        message = "An unexpected error occurred. Please try again later."
+        logger.error("Unexpected application error", exc_info=e)
+
     return JSONResponse(
-        status_code=code
+        status_code=code,
         content={
-            "success": False
-            "message": message
-            "data"   : {}
-        }
+            "success": False,
+            "message": message,
+            "data": data if data is not None else {},
+        },
     )

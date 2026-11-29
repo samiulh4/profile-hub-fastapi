@@ -9,6 +9,8 @@ from app.core.database import get_db
 from app.modules.authentication import services
 from app.modules.authentication.schemas import SignUpRequest
 
+from app.core.response import error_response
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -46,4 +48,5 @@ async def sign_up(signup_request: SignUpRequest, db: Session = Depends(get_db)):
             },
         )
     except Exception as e:
-        return _error_response(db, e)
+        db.rollback()
+        return error_response(e)
