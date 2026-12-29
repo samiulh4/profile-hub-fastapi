@@ -10,3 +10,7 @@ class SignUpRequest(BaseModel):
     user_gender: str
     user_birthday: date
     user_password: str
+
+class SignInRequest(BaseModel):
+    user_identity: str
+    user_password: str    
