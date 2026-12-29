@@ -1,4 +1,4 @@
-from fastapi import status
+from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
 from fastapi.exceptions import RequestValidationError
 
@@ -19,6 +19,11 @@ def error_response(e: Exception, data: dict | None = None) -> JSONResponse:
         code = status.HTTP_422_UNPROCESSABLE_ENTITY
         message = "Request validation failed."
         logger.warning("Request validation error: %s", e)
+
+    elif isinstance(e, HTTPException):
+        code = e.status_code
+        message = str(e.detail)
+        logger.warning("HTTP error %s: %s", e.status_code, e.detail)
 
     elif isinstance(e, ValueError):
         code = status.HTTP_400_BAD_REQUEST
